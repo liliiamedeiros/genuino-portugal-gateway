@@ -15,6 +15,13 @@
       "when": 1798335421853,
       "tag": "0001_restrict_public_site_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798335493603,
+      "tag": "0002_restrict_project_image_listing_to_staff",
+      "breakpoints": true
     }
   ]
 }
