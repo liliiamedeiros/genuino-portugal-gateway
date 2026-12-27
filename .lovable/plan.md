@@ -1,89 +1,71 @@
+# Segurança do site: CSP, HSTS e COOP
 
+## Situação confirmada
 
-# Plano: Fase 2 SEO - Modulo GEO
+A resposta HTTPS da página inicial publicada contém `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff` e `Referrer-Policy: strict-origin-when-cross-origin`. Não contém CSP nem COOP.
 
-## Resumo
+O ficheiro `public/_headers` declara COOP, mas a documentação do Lovable confirma que esse ficheiro não configura os cabeçalhos do alojamento. Alterá-lo não resolveria os avisos em produção. Isto corrige a informação dada anteriormente na conversa sobre o efeito desse ficheiro.
 
-Implementar o modulo GEO (Generative Engine Optimization) com 3 funcionalidades principais: estrategia semantica, FAQs estruturadas e configuracao de entidades. Tambem corrigir o erro de build (PWA cache limit).
+O projeto tem duas entradas HTML, para o site e para a administração. Usa estilos incorporados no HTML de produção, imagens públicas do Lovable Cloud, mapas, vídeos e visitas virtuais. Essas funcionalidades devem continuar disponíveis.
 
----
+## Objetivo
 
-## Correcao do Build Error
+Restringir os recursos que o site pode carregar sem interromper imagens, contacto, administração, partilhas, vídeos ou a pré-visualização no editor. Distinguir proteção efetiva no navegador de cabeçalhos que só o alojamento pode fornecer.
 
-O bundle JS principal excede 5MB. Aumentar `maximumFileSizeToCacheInBytes` para 6MB em `vite.config.ts`.
+## Plano de implementação
 
----
+### 1. Confirmar todos os pontos de compatibilidade
 
-## Novas Tabelas (3 tabelas)
+- Inventariar recursos carregados nas páginas públicas, detalhes de imóveis e portfólio, contacto e entrada na administração.
+- Verificar os caminhos de imagens, conversões e migrações, bem como eventuais serviços de análise configurados.
+- Conferir scripts inseridos pelo alojamento e pelo editor antes de definir as origens autorizadas.
+- Não alterar dados, permissões de utilizadores nem serviços existentes.
 
-### `geo_semantic_strategies`
-Estrategias semanticas para otimizacao GEO.
-- `id` (uuid), `name` (text), `description` (text), `target_intent` (text - informational/transactional/navigational), `primary_keywords` (jsonb - array), `secondary_keywords` (jsonb - array), `entities` (jsonb - array of entity references), `response_structure` (text - como a IA deve estruturar respostas), `is_active` (bool), `order_index` (int), `created_at`, `updated_at`
+### 2. Aplicar CSP onde o projeto consegue fazê-lo
 
-### `geo_faqs`
-FAQs estruturadas com Schema FAQ automatico.
-- `id` (uuid), `strategy_id` (uuid FK nullable), `question` (jsonb - multilingual pt/en/fr/de), `answer` (jsonb - multilingual), `category` (text), `schema_enabled` (bool default true), `order_index` (int), `is_active` (bool), `page_reference` (text), `created_at`, `updated_at`
+- Gerar uma política CSP no HTML de produção do site e da administração, antes dos recursos que ela deve proteger.
+- Restringir scripts, ligações ao Lovable Cloud, fontes, imagens e conteúdos incorporados às necessidades verificadas.
+- Bloquear plugins e limitar a alteração da URL-base.
+- Usar hashes para scripts estáticos incorporados quando necessário; não autorizar genericamente scripts inline ou avaliação dinâmica para contornar erros.
+- Preservar os estilos necessários à apresentação atual, documentando qualquer exceção inevitável.
+- Manter a política de desenvolvimento compatível com a atualização automática e com a pré-visualização no editor.
+- Não adicionar restrições que impeçam o editor de apresentar o site num iframe.
 
-### `geo_entities`
-Entidades principais do negocio para a IA reconhecer.
-- `id` (uuid), `name` (text), `entity_type` (text - organization/person/product/service/place), `description` (text), `properties` (jsonb - atributos chave-valor), `same_as` (jsonb - array de URLs externas como Wikipedia, LinkedIn), `schema_type` (text - tipo Schema.org), `is_active` (bool), `order_index` (int), `created_at`, `updated_at`
+Uma CSP em HTML é uma proteção real, mas não equivale a um cabeçalho HTTP: não oferece todas as diretivas nem o modo de relatório disponível através de cabeçalhos. Não será apresentada como solução completa para todos os avisos do PageSpeed.
 
-RLS: admin/super_admin para gestao, editor para visualizacao.
+### 3. Preservar e verificar HSTS
 
----
+- Manter a proteção HSTS já enviada pelo alojamento.
+- Verificar a sua presença também nas páginas de detalhe e de administração após a publicação.
+- Não adicionar uma meta tag HSTS, porque não substitui o cabeçalho.
+- Não solicitar preload nem alterar o âmbito de subdomínios sem necessidade.
 
-## Nova Pagina: GEO Config (`/admin/seo/geo`)
+### 4. Tratar COOP com transparência
 
-Pagina com 3 tabs:
+- Não simular COOP através de uma meta tag ou de configurações que o Lovable ignora.
+- Preparar a verificação do cabeçalho esperado e indicar claramente que a configuração efetiva permanece dependente do alojamento.
+- Se for necessário controlar COOP, a opção é servir o frontend num alojamento com configuração de cabeçalhos. Essa mudança exige uma decisão separada do utilizador e não faz parte desta implementação.
+- Num alojamento configurável, avaliar `same-origin-allow-popups` para preservar autenticação e partilhas; não impor isolamento mais restritivo sem testes.
 
-### Tab 1: Estrategia Semantica
-- Lista de estrategias com CRUD
-- Campos para keywords primarias/secundarias (tags input)
-- Selector de intencao de busca
-- Campo de estrutura de resposta
+### 5. Testar e confirmar o resultado publicado
 
-### Tab 2: FAQs Estruturadas
-- Lista de FAQs com CRUD
-- Campos multilingue (pt/en/fr/de)
-- Toggle para Schema FAQ automatico
-- Preview do JSON-LD gerado
-- Associacao opcional a estrategia
+- Acrescentar testes para a presença da CSP nas duas entradas, restrições de scripts e compatibilidade com os recursos autorizados.
+- Verificar a página inicial, portfólio, imóveis, detalhes, contacto e entrada na administração, observando violações CSP.
+- Conferir imagens, mapas, vídeos, visitas virtuais e pré-visualização. Fluxos que precisem de uma conta de teste serão identificados como não exercitados se ela não estiver disponível.
+- Acrescentar uma validação dos cabeçalhos reais em produção, distinguindo CSP em HTML de CSP em cabeçalho e indicando ausência de COOP sem declarar sucesso indevido.
+- Após publicação, repetir a verificação e reportar o que está efetivamente ativo. Sem publicação, a confirmação fica limitada à versão de pré-visualização e ao HTML gerado.
 
-### Tab 3: Entidades
-- Lista de entidades com CRUD
-- Tipo de entidade (Organization, Person, Product, etc.)
-- Propriedades chave-valor dinamicas
-- URLs "sameAs" (Wikipedia, LinkedIn, etc.)
-- Preview do Schema.org gerado
+## Detalhes técnicos
 
----
+- Pontos previstos: `index.html`, `admin/index.html`, geração de HTML em `vite.config.ts`, testes e script de verificação.
+- A política deve ser calculada a partir do HTML final, depois da transformação que incorpora CSS, para evitar hashes desatualizados.
+- As origens de vídeos, visitas virtuais e mapas devem manter compatibilidade com as regras atuais de `src/lib/embedUrlAllowlist.ts`, incluindo subdomínios autorizados.
+- A validação HTTP verificará a resposta final após redirecionamentos; não usará o conteúdo de `_headers` como prova de proteção.
+- Nenhuma alteração à base de dados ou aos ficheiros de imagens é necessária.
 
-## Ficheiros
+## Critérios de conclusão
 
-| Ficheiro | Acao |
-|----------|------|
-| `src/pages/admin/SeoGeoModule.tsx` | Criar - pagina GEO com 3 tabs |
-| `src/App.tsx` | Modificar - adicionar rota `/admin/seo/geo` |
-| `src/components/admin/AdminLayout.tsx` | Modificar - adicionar sub-item "GEO" no menu SEO |
-| `vite.config.ts` | Modificar - aumentar cache limit para 6MB |
-
----
-
-## Detalhes Tecnicos
-
-### Schema FAQ Preview
-Gerar JSON-LD automaticamente a partir das FAQs:
-```text
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [{ "@type": "Question", "name": "...", "acceptedAnswer": {...} }]
-}
-```
-
-### Entity Schema Preview
-Gerar Schema.org baseado no tipo de entidade selecionado.
-
-### Tags Input
-Reutilizar padrao existente para keywords (input com chips).
-
+- CSP presente e exercitada no HTML de produção das duas entradas, sem bloqueios indevidos nos fluxos testados.
+- HSTS confirmado nas respostas publicadas verificadas.
+- Estado de COOP informado corretamente: confirmado apenas se o cabeçalho aparecer na resposta real; caso contrário, permanece uma limitação do alojamento.
+- Sem promessa de eliminar todos os avisos de cabeçalhos do PageSpeed enquanto o alojamento não permitir configurá-los.
