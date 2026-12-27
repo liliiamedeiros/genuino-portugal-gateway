@@ -8,6 +8,13 @@
       "when": 1798212181821,
       "tag": "0000_restrict_audit_log_inserts_to_system",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798335421853,
+      "tag": "0001_restrict_public_site_settings",
+      "breakpoints": true
     }
   ]
 }
